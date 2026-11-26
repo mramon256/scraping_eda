@@ -322,7 +322,7 @@ ahora = datetime.now()
 fecha_hora_obtencion = ahora.strftime("%Y-%m-%d %H:%M:%S")
 timestamp_archivo = ahora.strftime("%Y%m%d_%H%M%S")
 
-carpeta_proyecto = Path(r"C:\Users\Alumno\Desktop\scraping_eda")
+carpeta_proyecto = Path.home() / "Desktop" / "scraping_eda"
 carpeta_proyecto.mkdir(parents=True, exist_ok=True)
 
 permitido = verificar_robots_y_http(url_sub)
