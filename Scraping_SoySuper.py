@@ -290,13 +290,17 @@ def extraer_productos_html(html, nombre_sub, fecha_hora_obtencion):
         if not enlace or not precio_tag:
             continue
 
-        nombre_producto = (enlace.get("title") or enlace.get_text(strip=True)).strip()
-        precio_total = precio_tag.get_text(" ", strip=True)
-
-        marca_tag = ficha.select_one("span.brand")
+        marca_tag = enlace.select_one("span.brand") or ficha.select_one("span.brand")
+        producto_tag = enlace.select_one("span.productname") or ficha.select_one("span.productname")
         unit_tag = ficha.select_one("span.unitprice")
 
-        marca = marca_tag.get_text(strip=True) if marca_tag else "Sin marca"
+        marca = marca_tag.get_text(" ", strip=True) if marca_tag else "Sin marca"
+        if producto_tag and producto_tag.get_text(" ", strip=True):
+            nombre_producto = producto_tag.get_text(" ", strip=True)
+        else:
+            nombre_producto = (enlace.get("title") or enlace.get_text(" ", strip=True)).strip()
+
+        precio_total = precio_tag.get_text(" ", strip=True)
         precio_unitario = unit_tag.get_text(" ", strip=True) if unit_tag else "No disponible"
 
         if nombre_producto:
@@ -395,4 +399,4 @@ log(f"Total productos extraídos: {len(df_productos)}")
 log(f"Fecha y hora de registro: {fecha_hora_obtencion}")
 log(f"CSV guardado en: {ruta_csv}")
 log("\nMuestra de productos:")
-log(df_productos.head(15).to_string(index=False))
+log(df_productos.head(40).to_string(index=False))
