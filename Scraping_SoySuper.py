@@ -100,12 +100,12 @@ def seleccionar_subcategoria():
         indice = int(entrada)
         if 1 <= indice <= len(SUBCATEGORIAS):
             return SUBCATEGORIAS[indice - 1]
-        log("Número fuera de rango; se usará 'Yogur' por defecto.")
-        return next(item for item in SUBCATEGORIAS if item[0] == "Yogur")
+        log("Número fuera de rango; se usará 'Leche' por defecto.")
+        return next(item for item in SUBCATEGORIAS if item[0] == "Leche")
 
     consulta = normalizar_texto(entrada)
     if not consulta:
-        return next(item for item in SUBCATEGORIAS if item[0] == "Yogur")
+        return next(item for item in SUBCATEGORIAS if item[0] == "Leche")
 
     coincidencias = [
         item for item in SUBCATEGORIAS
@@ -124,8 +124,8 @@ def seleccionar_subcategoria():
             return coincidencias[int(sel) - 1]
         return coincidencias[0]
 
-    log(f"No se encontró '{entrada}'; se usará 'Yogur' por defecto.")
-    return next(item for item in SUBCATEGORIAS if item[0] == "Yogur")
+    log(f"No se encontró '{entrada}'; se usará 'Leche' por defecto.")
+    return next(item for item in SUBCATEGORIAS if item[0] == "Leche")
 
 
 def verificar_robots_y_http(url_objetivo):
@@ -145,7 +145,6 @@ def verificar_robots_y_http(url_objetivo):
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     }
 
-    # 1. Validación HTTP
     try:
         resp_http = requests.get(url_objetivo, headers=headers, timeout=10)
         estado_txt = "OK" if 200 <= resp_http.status_code < 400 else "REVISAR"
@@ -153,7 +152,6 @@ def verificar_robots_y_http(url_objetivo):
     except Exception as e:
         log(f"[HTTP] Error al consultar {url_objetivo}: {e}")
 
-    # 2. Validación robots.txt
     permitido = True
     try:
         resp_robots = requests.get(url_robots, headers=headers, timeout=10)
@@ -199,31 +197,89 @@ def contar_productos_en_dom(driver):
     )
 
 
-def scroll_hasta_fin_productos(driver, pausa=1.0, rondas_sin_cambios=2):
+def entrar_en_todos_los_productos(driver):
     """
-    Desplaza la página hasta el final de forma iterativa y se detiene cuando
-    la cantidad de productos en el DOM deja de aumentar tras 'rondas_sin_cambios'.
+    Intenta hacer clic en 'Todos los productos' si está presente en la vista actual.
+    Devuelve True si hubo cambio de URL o variación en el número de productos.
+    """
+    url_antes = driver.current_url
+    cant_antes = contar_productos_en_dom(driver)
+
+    elementos = driver.find_elements(
+        By.XPATH,
+        "//*[contains(translate(., 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'todos los productos')]"
+    )
+
+    candidatos = sorted(
+        [el for el in elementos if el.is_displayed()],
+        key=lambda x: len((x.text or "").strip())
+    )
+
+    for el in candidatos:
+        texto = " ".join((el.text or "").split())
+        if "todos los productos" not in normalizar_texto(texto):
+            continue
+
+        try:
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", el)
+            time.sleep(0.4)
+            driver.execute_script("arguments[0].click();", el)
+            time.sleep(2.5)
+
+            url_despues = driver.current_url
+            cant_despues = contar_productos_en_dom(driver)
+            log(f"Intento en '{texto}' -> URL: {url_despues} | Productos DOM: {cant_antes} -> {cant_despues}")
+
+            if url_despues != url_antes or cant_despues != cant_antes:
+                return True
+        except Exception as e:
+            log(f"Error al clicar '{texto}': {e}")
+
+    return False
+
+
+def scroll_hasta_fin_productos(driver, pausa=1.0, rondas_sin_cambios=4, max_pasos=200):
+    """
+    Hace scroll progresivo hacia abajo para que el sitio cargue más productos
+    si usa carga diferida/infinita.
     """
     total_anterior = contar_productos_en_dom(driver)
     sin_crecer = 0
+    paso = 0
 
-    while True:
-        driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+    while paso < max_pasos:
+        paso += 1
+        driver.execute_script("""
+            window.scrollBy(0, Math.max(600, Math.floor(window.innerHeight * 0.85)));
+        """)
         time.sleep(pausa)
 
         total_actual = contar_productos_en_dom(driver)
         if total_actual > total_anterior:
             total_anterior = total_actual
             sin_crecer = 0
+            if paso % 10 == 0:
+                log(f"  ... scroll paso {paso}: {total_actual} productos en DOM")
         else:
-            sin_crecer += 1
-            if sin_crecer >= rondas_sin_cambios:
-                break
+            al_fondo = driver.execute_script(
+                "return (window.innerHeight + window.scrollY) >= (document.body.scrollHeight - 10);"
+            )
+            if al_fondo:
+                driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+                time.sleep(pausa)
+                total_actual = contar_productos_en_dom(driver)
+                if total_actual > total_anterior:
+                    total_anterior = total_actual
+                    sin_crecer = 0
+                    continue
+                sin_crecer += 1
+                if sin_crecer >= rondas_sin_cambios:
+                    break
 
     return total_actual
 
 
-def extraer_productos_html(html, nombre_sub, fecha_obtencion):
+def extraer_productos_html(html, nombre_sub, fecha_hora_obtencion):
     """Parsea el HTML renderizado y extrae los campos principales de cada producto."""
     soup = BeautifulSoup(html, "html.parser")
     filas = []
@@ -234,13 +290,17 @@ def extraer_productos_html(html, nombre_sub, fecha_obtencion):
         if not enlace or not precio_tag:
             continue
 
-        nombre_producto = (enlace.get("title") or enlace.get_text(strip=True)).strip()
-        precio_total = precio_tag.get_text(" ", strip=True)
-
-        marca_tag = ficha.select_one("span.brand")
+        marca_tag = enlace.select_one("span.brand") or ficha.select_one("span.brand")
+        producto_tag = enlace.select_one("span.productname") or ficha.select_one("span.productname")
         unit_tag = ficha.select_one("span.unitprice")
 
-        marca = marca_tag.get_text(strip=True) if marca_tag else "Sin marca"
+        marca = marca_tag.get_text(" ", strip=True) if marca_tag else "Sin marca"
+        if producto_tag and producto_tag.get_text(" ", strip=True):
+            nombre_producto = producto_tag.get_text(" ", strip=True)
+        else:
+            nombre_producto = (enlace.get("title") or enlace.get_text(" ", strip=True)).strip()
+
+        precio_total = precio_tag.get_text(" ", strip=True)
         precio_unitario = unit_tag.get_text(" ", strip=True) if unit_tag else "No disponible"
 
         if nombre_producto:
@@ -250,7 +310,7 @@ def extraer_productos_html(html, nombre_sub, fecha_obtencion):
                 "Marca": marca,
                 "Precio Total": precio_total,
                 "Precio Unitario": precio_unitario,
-                "Fecha Obtencion": fecha_obtencion,
+                "Fecha y Hora Obtencion": fecha_hora_obtencion,
             })
 
     return filas
@@ -262,7 +322,12 @@ def extraer_productos_html(html, nombre_sub, fecha_obtencion):
 
 nombre_sub, url_sub = seleccionar_subcategoria()
 slug_sub = limpiar_slug(nombre_sub)
-fecha_obtencion = datetime.now().strftime("%Y-%m-%d")
+ahora = datetime.now()
+fecha_hora_obtencion = ahora.strftime("%Y-%m-%d %H:%M:%S")
+timestamp_archivo = ahora.strftime("%Y%m%d_%H%M%S")
+
+carpeta_proyecto = Path.home() / "Desktop" / "scraping_eda"
+carpeta_proyecto.mkdir(parents=True, exist_ok=True)
 
 permitido = verificar_robots_y_http(url_sub)
 if not permitido:
@@ -279,16 +344,21 @@ datos_scraping = []
 claves_vistas = set()
 
 try:
-    log(f"Extrayendo subcategoría: {nombre_sub} -> {url_sub}")
+    log(f"Abriendo subcategoría: {nombre_sub} -> {url_sub}")
     driver.get(url_sub)
     time.sleep(2.5)
     aceptar_consentimiento(driver, espera=4)
 
-    cargados_dom = scroll_hasta_fin_productos(driver, pausa=1.0, rondas_sin_cambios=2)
-    log(f"Productos en DOM tras scroll: {cargados_dom}")
+    log(f"URL tras cargar: {driver.current_url} | Productos iniciales: {contar_productos_en_dom(driver)}")
 
-    extraidos = extraer_productos_html(driver.page_source, nombre_sub, fecha_obtencion)
+    entro_todos = entrar_en_todos_los_productos(driver)
+    if not entro_todos:
+        log("Aviso: 'Todos los productos' no cambió la URL ni el conteo inicial.")
 
+    cargados_dom = scroll_hasta_fin_productos(driver, pausa=1.0, rondas_sin_cambios=4)
+    log(f"Productos en DOM tras scroll: {cargados_dom} | URL final: {driver.current_url}")
+
+    extraidos = extraer_productos_html(driver.page_source, nombre_sub, fecha_hora_obtencion)
     for fila in extraidos:
         clave = (fila["Subcategoria"], fila["Producto"], fila["Precio Total"])
         if clave not in claves_vistas:
@@ -313,14 +383,12 @@ columnas_ordenadas = [
     "Marca",
     "Precio Total",
     "Precio Unitario",
-    "Fecha Obtencion",
+    "Fecha y Hora Obtencion",
 ]
 
 df_productos = pd.DataFrame(datos_scraping, columns=columnas_ordenadas)
 
-carpeta_proyecto = Path(r"C:\Users\Erick Cordova\Desktop\scraping_eda_")
-carpeta_proyecto.mkdir(parents=True, exist_ok=True)
-ruta_csv = carpeta_proyecto / f"{slug_sub}_raw.csv"
+ruta_csv = carpeta_proyecto / f"{slug_sub}_raw_{timestamp_archivo}.csv"
 df_productos.to_csv(ruta_csv, index=False, encoding="utf-8-sig")
 
 pd.set_option("display.max_columns", None)
@@ -328,6 +396,7 @@ pd.set_option("display.width", 1000)
 
 log(f"\nSubcategoría filtrada: {nombre_sub}")
 log(f"Total productos extraídos: {len(df_productos)}")
+log(f"Fecha y hora de registro: {fecha_hora_obtencion}")
 log(f"CSV guardado en: {ruta_csv}")
 log("\nMuestra de productos:")
-log(df_productos.head(15).to_string(index=False))
+log(df_productos.head(40).to_string(index=False))
