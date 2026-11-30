@@ -1,5 +1,11 @@
 # Proyecto: Obtención de Datos y EDA — Supermercados (Soysuper)
 ---
+# Scraping
+### Instalación de dependencias
+Ejecuta en la terminal de VS Code:
+```bash
+pip install selenium beautifulsoup4 pandas requests matplotlib seaborn
+
 ## 1. Propósito y funcionamiento general del programa
 El proyecto tiene como finalidad automatizar la recolección de datos de productos de supermercado desde **Soysuper** filtrando directamente por **subcategoría** (por ejemplo: *Aceite*, *Leche*, *Queso*, *Yogur*, *Galletas*, *Productos Para Deportistas*, entre otras) para construir un dataset estructurado y reproducible que sirva como base para un **Análisis Exploratorio de Datos (EDA)**.
 
@@ -16,7 +22,7 @@ La integración de la **API de Open Food Facts** para enriquecer los productos c
 
 ### Requisitos del entorno
 - **Python 3.10 o superior**.
-- **Google Chrome** instalado (necesario para la ejecución de `webdriver.Chrome()` en Selenium).
+- **Google Chrome** instalado necesario para la ejecución de `webdriver.Chrome()` en Selenium).
 - **Conexión a Internet** activa para consultar Soysuper y `robots.txt`.
 
 ### Librerías externas (instalar con `pip`)
@@ -32,8 +38,66 @@ La integración de la **API de Open Food Facts** para enriquecer los productos c
 - **`time`**: Introduce pausas controladas tras navegar a una URL, pulsar consentimiento o avanzar en el *scroll* para dar margen a la carga del DOM.
 - **`unicodedata`**: Normaliza cadenas de texto (eliminando tildes, pasando a minúsculas y compactando espacios) para interpretar lo que escribe el usuario al elegir subcategoría.
 - **`urllib.parse` y `urllib.robotparser`**: Descomponen la URL objetivo y evalúan las reglas del archivo `robots.txt` frente a la ruta solicitada.
+```
 
-### Instalación de dependencias
-Ejecuta en la terminal de VS Code:
-```bash
-pip install selenium beautifulsoup4 pandas requests matplotlib seaborn
+# API
+
+Como segunda fuente de datos del proyecto, hemos utilizado la **API de Open Food Facts** para complementar la información comercial obtenida mediante scraping de Soysuper con información nutricional.
+
+## Funcionamiento
+
+Hemos utilizado el endpoint de búsqueda:
+
+```text
+https://es.openfoodfacts.org/api/v2/search
+```
+
+La consulta se ha realizado mediante la librería `requests`, utilizando filtros para obtener productos de la marca **Hacendado** pertenecientes a la categoría de leche.
+
+```python
+parametros = {
+    "brands_tags": "hacendado",
+    "categories_tags": "en:milks",
+    "page_size": 10
+}
+```
+
+Para identificar nuestra aplicación en las peticiones hemos utilizado un `User-Agent`:
+
+```python
+cabeceras = {
+    "User-Agent": "ProyectoBigDataIA/1.0"
+}
+```
+
+Durante las consultas hemos encontrado respuestas temporales `503` por parte del servidor. Para solucionarlo, hemos implementado un sistema de reintentos con tiempos de espera progresivos.
+
+Una vez obtenida una respuesta válida, hemos procesado los datos en formato JSON y hemos extraído información como:
+
+- Código de barras
+- Nombre del producto
+- Marca
+- Energía
+- Grasas
+- Grasas saturadas
+- Hidratos de carbono
+- Azúcares
+- Proteínas
+- Sal
+- Sodio
+- Calcio
+- Nutri-Score
+
+## Integración con los datos del scraping
+
+Posteriormente, hemos relacionado los productos obtenidos mediante la API con los productos obtenidos mediante scraping de Soysuper.
+
+Como Soysuper no nos proporciona un código de barras utilizable para realizar la relación, hemos utilizado el **nombre del producto y la marca**, normalizando previamente los nombres para eliminar diferencias de mayúsculas, acentos y espacios.
+
+El resultado de esta integración se ha almacenado en:
+
+```text
+productos_relacionados.csv
+```
+
+Este archivo combina la información comercial de Soysuper con la información nutricional de Open Food Facts y constituye el dataset utilizado posteriormente para ampliar el análisis exploratorio.
