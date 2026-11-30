@@ -112,7 +112,7 @@ for producto in productos:
     productos_relacion.append(registro)
 
 
-ruta_csv = "leche_raw.csv"
+ruta_csv = "src/leche_raw.csv"
 
 df_productos = pd.read_csv(ruta_csv)
 
@@ -269,4 +269,4 @@ df_relacion = pd.DataFrame(registros_finales)
 print(df_relacion)
 
 # Exportar DataFrame generado en CSV
-df_relacion.to_csv("productos_relacionados.csv", index=False, encoding="utf-8-sig")
+df_relacion.to_csv("src/productos_relacionados_2.csv", index=False, encoding="utf-8-sig")
