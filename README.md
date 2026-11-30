@@ -1,10 +1,6 @@
 # Proyecto: Obtención de Datos y EDA — Supermercados (Soysuper)
 ---
 # Scraping
-### Instalación de dependencias
-Ejecuta en la terminal de VS Code:
-```bash
-pip install selenium beautifulsoup4 pandas requests matplotlib seaborn
 
 ## 1. Propósito y funcionamiento general del programa
 El proyecto tiene como finalidad automatizar la recolección de datos de productos de supermercado desde **Soysuper** filtrando directamente por **subcategoría** (por ejemplo: *Aceite*, *Leche*, *Queso*, *Yogur*, *Galletas*, *Productos Para Deportistas*, entre otras) para construir un dataset estructurado y reproducible que sirva como base para un **Análisis Exploratorio de Datos (EDA)**.
@@ -32,13 +28,17 @@ La integración de la **API de Open Food Facts** para enriquecer los productos c
 - **`requests`**: Realiza las comprobaciones HTTP iniciales contra la URL de la subcategoría y descarga el archivo `robots.txt` antes de iniciar Selenium (y se empleará en la siguiente fase para consumir la API de Open Food Facts).
 - **`matplotlib` y `seaborn`**: Librerías orientadas a la generación de gráficos y visualizaciones estadísticas durante el Análisis Exploratorio de Datos (EDA) sobre los CSV obtenidos.
 
+### Instalación de dependencias
+Ejecuta en la terminal de VS Code:
+pip install selenium beautifulsoup4 pandas requests matplotlib seaborn
+
 ### Módulos de la biblioteca estándar de Python (incluidos por defecto)
 - **`datetime`**: Obtiene la fecha del sistema en formato `YYYY-MM-DD` para rellenar la columna `Fecha Obtencion`.
 - **`pathlib`**: Maneja rutas de carpetas y archivos de forma limpia y multiplataforma, asegurando la creación y escritura en `C:\Users\Erick Cordova\Desktop\scraping_eda_`.
 - **`time`**: Introduce pausas controladas tras navegar a una URL, pulsar consentimiento o avanzar en el *scroll* para dar margen a la carga del DOM.
 - **`unicodedata`**: Normaliza cadenas de texto (eliminando tildes, pasando a minúsculas y compactando espacios) para interpretar lo que escribe el usuario al elegir subcategoría.
 - **`urllib.parse` y `urllib.robotparser`**: Descomponen la URL objetivo y evalúan las reglas del archivo `robots.txt` frente a la ruta solicitada.
-```
+
 
 # API
 
@@ -105,7 +105,7 @@ Este archivo combina la información comercial de Soysuper con la información n
 ## Análisis Exploratorio de Datos (EDA) — Categoría Leche (`EDA_Dataframe_Producto_Leche.ipynb`)
 
 ### Descripción breve
-Este módulo realiza la limpieza, transformación y análisis exploratorio del catálogo de productos de **Leche** en supermercados[cite: 7]. A partir de los datos en bruto, el notebook normaliza importes y unidades de medida mediante expresiones regulares, clasifica los productos por tipo comercial (`entera`, `semidesnatada`, `desnatada`, `sin lactosa`, excluyendo `otros` en el análisis), audita e imputa valores ausentes y genera visualizaciones de distribución, precios unitarios, valores atípicos (IQR) y dispersión por marca y formato.
+Este módulo realiza la limpieza, transformación y análisis exploratorio del catálogo de productos de **Leche** en supermercados. A partir de los datos en bruto, el notebook normaliza importes y unidades de medida mediante expresiones regulares, clasifica los productos por tipo comercial (`entera`, `semidesnatada`, `desnatada`, `sin lactosa`, excluyendo `otros` en el análisis), audita e imputa valores ausentes y genera visualizaciones de distribución, precios unitarios, valores atípicos (IQR) y dispersión por marca y formato.
 
 ### Origen del dataset de carga
 - El archivo `.csv` utilizado como entrada se extrae previamente ejecutando el script **`Scraping_Soysuper.py`** (almacenado en la carpeta de trabajo `scraping_eda`).
