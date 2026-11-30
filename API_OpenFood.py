@@ -24,7 +24,7 @@ cabeceras = {
     "User-Agent": "ProyectoBigDataIA/1.0"
 }
 
-# Bucle realice un nuevo intento si recibimos un Status Code 503
+# Bucle en el que cada intento genera la respuesta y posteriormente si el Status Code es 200, sale del bucle y continua, pero en caso de recibir 503, pasa al siguiente intento hasta recibir el 200.
 
 intentos = 10
 datos = None
@@ -45,7 +45,6 @@ for intento in range(intentos):
         datos = respuesta.json()
         break
     elif respuesta.status_code == 503:
-        #espera = 2 ** intento
         print("Servidor temporalmente no disponible. Esperando...")
         time.sleep(5)
 
@@ -64,9 +63,7 @@ print(respuesta.url)
 # Obtener los productos
 productos = datos["products"]
 
-#print("Número de productos:", len(productos))
-
-# Crear nuestro diccionario para cada producto
+# Crear una nueva lista con los productos obtenidos de Open Food Facts
 productos_hacendado_leche = []
 
 for producto in productos:
@@ -127,22 +124,23 @@ df_productos["Producto_limpio"] = df_productos.apply(
     axis=1
 )
 
-print("**** DataFrame Soysuper ****")
-#print(df_productos[["Producto_limpio", "Marca"]].head(20).to_string(index=False))
-
 # Comprobar productos de una marca por ejemplo Hacendado existen en Soysuper
+
+# Filtrar Hacendado en Soysuper:
 df_hacendado = df_productos[
     df_productos["Marca"].str.lower() == "hacendado"
 ].copy()
 
 print("Productos Hacendado:", len(df_hacendado))
 
-#print(
-#    df_hacendado[["Producto_limpio", "Marca"]]
-#    .head(10)
-#    .to_string(index=False)
-#)
+# Mostrar el dataframe con 10 productos: 
+print(
+    df_hacendado[["Producto_limpio", "Marca"]]
+    .head(10)
+    .to_string(index=False)
+)
 
+# Comprobar que productos de una marca concreta hay en Soysuper 
 productos_hacendado_off = [
     producto
     for producto in productos_relacion
@@ -154,7 +152,7 @@ print("Productos Hacendado en Open Food Facts:", len(productos_hacendado_off))
 for producto in productos_hacendado_off:
     print(producto["Product_name"], "-", producto["Brands"])
 
-# Función que 
+# La función normalizar_texto() para que las diferencias de formato no impidan comparar productos:
 
 def normalizar_texto(texto):
     texto = str(texto).lower()
@@ -167,12 +165,15 @@ def normalizar_texto(texto):
     
     return texto
 
-# Normalizar los nombres de ambas fuentes
+# Normalizar los nombres de Soysuper
+# Nueva columna Producto_normalizado a partir de otra llamada Producto_limpio.
+# Llamamos a la función normalizar_texto para conseguir que los nombres de ambas fuentes estén en un formato comparable.
 df_hacendado["Producto_normalizado"] = (
     df_hacendado["Producto_limpio"]
     .apply(normalizar_texto)
 )
 
+# Normalizar los nombres de Open Food Facts
 for producto in productos_hacendado_off:
     producto["Product_name_normalizado"] = normalizar_texto(
         producto["Product_name"]
@@ -181,12 +182,15 @@ for producto in productos_hacendado_off:
 for producto in productos_hacendado_leche:
     print(producto["Product_name"], "-", producto["Brands"])
 
-# 
+# Crear un conjunto con los nombres de Soysuper
+# Convertir los nombres de los productos de Soysuper en un conjunto (set) de nombres únicos y normalizados.
+
 nombres_soysuper = set(
     df_hacendado["Producto_limpio"]
     .apply(normalizar_texto)
 )
 
+# Crear el conjunto de nombres de Open Food Facts
 nombres_openfoodfacts = set()
 
 for producto in productos_hacendado_leche:
