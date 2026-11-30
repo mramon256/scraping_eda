@@ -93,7 +93,7 @@ for producto in productos:
     # Con .append() añadimos el diccionario de cada producto a la lista registro
 
 # URL de un producto concreto obtenido de la API
-url_producto = "https://world.openfoodfacts.org/api/v2/product/8410297012150"
+url_producto = "https://es.openfoodfacts.org/api/v2/product/8480000038524"
 
 # Crear un DataFrame a partir de los datos obtenidos anteriormente de un producto concreto
 df_single_product = pd.DataFrame([registros])
