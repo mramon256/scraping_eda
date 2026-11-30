@@ -101,3 +101,17 @@ productos_relacionados.csv
 ```
 
 Este archivo combina la información comercial de Soysuper con la información nutricional de Open Food Facts y constituye el dataset utilizado posteriormente para ampliar el análisis exploratorio.
+
+## Análisis Exploratorio de Datos (EDA) — Categoría Leche (`EDA_Dataframe_Producto_Leche.ipynb`)
+
+### Descripción breve
+Este módulo realiza la limpieza, transformación y análisis exploratorio del catálogo de productos de **Leche** en supermercados[cite: 7]. A partir de los datos en bruto, el notebook normaliza importes y unidades de medida mediante expresiones regulares, clasifica los productos por tipo comercial (`entera`, `semidesnatada`, `desnatada`, `sin lactosa`, excluyendo `otros` en el análisis), audita e imputa valores ausentes y genera visualizaciones de distribución, precios unitarios, valores atípicos (IQR) y dispersión por marca y formato.
+
+### Origen del dataset de carga
+- El archivo `.csv` utilizado como entrada se extrae previamente ejecutando el script **`Scraping_Soysuper.py`** (almacenado en la carpeta de trabajo `scraping_eda`).
+
+### Requisitos y consideraciones para su funcionamiento
+- **Entorno de ejecución:** El notebook está preparado para **Google Colab** e incluye carga interactiva mediante `google.colab.files.upload()`. Si se ejecuta en local (Jupyter / VS Code), basta con reemplazar esa celda por `pd.read_csv("ruta/al/archivo.csv")`.
+- **Librerías necesarias:** `pandas`, `numpy`, `matplotlib` y `seaborn` (además del módulo estándar `re`).
+- **Columnas requeridas en el CSV:** `Item`, `Subcategoria`, `Producto`, `Marca`, `Precio Total`, `Precio Unitario` y `Fecha y Hora Obtencion`.
+- **Ejecución secuencial:** Las celdas deben ejecutarse en orden de arriba abajo, ya que cada fase genera los subconjuntos necesarios para los análisis y gráficos posteriores (`df_limpio`, `df_resumen`, `df_outliers` y `df_disp`).
